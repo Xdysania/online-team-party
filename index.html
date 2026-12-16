@@ -575,11 +575,23 @@
       margin-bottom: 12px;
     }
 
-    .panel-note {
-      margin: 0;
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.5;
+    .page.is-view .panel-head { display: none; }
+
+    .toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      z-index: 20;
+      transform: translateX(-50%);
+      padding: 10px 16px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--card);
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.4;
+      box-shadow: var(--shadow);
+      pointer-events: none;
     }
 
     .timer-board {
@@ -1159,7 +1171,6 @@
   <div class="page is-view">
     <section class="page-panel" id="panel-team" data-panel="team">
       <div class="panel-head">
-        <p class="panel-note">分组和队长在本地改好后上传。这里只能复制每个人的邀请。</p>
         <div class="actions">
           <span class="status" id="status" aria-live="polite"></span>
         </div>
@@ -3840,20 +3851,44 @@
       return name;
     }
 
+    /** 顶部短暂提示。再点一次会换掉上一条。 */
+    let toastTimer = 0;
+
     /**
-     * 复制一段文字，并在按钮上短暂显示结果。
+     * @param {string} message
+     */
+    function showToast(message) {
+      let toast = document.getElementById("toast");
+      if (!toast) {
+        toast = document.createElement("div");
+        toast.id = "toast";
+        toast.className = "toast";
+        toast.setAttribute("role", "status");
+        document.body.append(toast);
+      }
+      toast.textContent = message;
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        toast.remove();
+      }, 1600);
+    }
+
+    /**
+     * 复制一段文字。传入按钮时，按钮上会短暂显示结果。
      * @param {string} text
-     * @param {HTMLButtonElement} button
+     * @param {HTMLButtonElement | null} button
      * @param {string} idleLabel
      * @param {(ok: boolean) => void} [onDone]
      */
     function copyCommand(text, button, idleLabel, onDone) {
       const show = (ok) => {
-        button.textContent = ok ? "已复制" : "失败";
+        if (button) {
+          button.textContent = ok ? "已复制" : "失败";
+          window.setTimeout(() => {
+            button.textContent = idleLabel;
+          }, 800);
+        }
         if (onDone) onDone(ok);
-        window.setTimeout(() => {
-          button.textContent = idleLabel;
-        }, 800);
       };
       const fallback = () => {
         const field = document.createElement("textarea");
@@ -4126,8 +4161,8 @@
         invite.title = "/partyinvite " + ign;
         invite.setAttribute("aria-label", "邀请 " + ign);
         invite.addEventListener("click", () => {
-          copyCommand("/partyinvite " + ign, invite, "邀请", (ok) => {
-            statusEl.textContent = ok ? "已复制 /partyinvite " + ign : "复制失败";
+          copyCommand("/partyinvite " + ign, null, "邀请", (ok) => {
+            showToast(ok ? "已复制 /partyinvite " + ign : "复制失败");
           });
         });
         row.append(invite);
