@@ -1474,11 +1474,39 @@
     const API_ORIGIN = location.protocol === "file:" ? "http://127.0.0.1:55922" : "";
 
     /**
+     * 在线页面没有本机转发，浏览器也读不到 L 服接口。
+     * 这份是当前名单的查询结果，在线时用它，避免 GitHub 的 404 被当成「没有这个角色」。
+     * @type {Record<string, {name: string, job: string, level: number|string, guild: string}>}
+     */
+    const ONLINE_ROSTER = {"hextohb":{"name":"HextoHB","job":"Dark Knight","level":183,"guild":"Maple"},"coldsan":{"name":"Coldsan","job":"Dark Knight","level":192,"guild":"Chaotic"},"sylvanor":{"name":"Sylvanor","job":"Shadower","level":194,"guild":"Maple"},"oceanlady":{"name":"OceanLady","job":"Corsair","level":182,"guild":"Tomato"},"ezgun":{"name":"ezGun","job":"Buccaneer","level":184,"guild":"MapleX"},"kirikoo":{"name":"Kirikoo","job":"Night Lord","level":178,"guild":"Heaven"},"coolcc":{"name":"CoolCC","job":"Shadower","level":200,"guild":"MapIe"},"zhang001":{"name":"zhang001","job":"Bishop","level":183,"guild":"Heaven"},"route318":{"name":"route318","job":"Shadower","level":194,"guild":"Adobis"},"xdoom":{"name":"xDoom","job":"Archmage (Fire/Poison)","level":200,"guild":""},"grisp":{"name":"GrisP","job":"Paladin","level":177,"guild":"WeenieHutJrs"},"meguru":{"name":"Meguru","job":"Bishop","level":187,"guild":"Latte"},"kayny":{"name":"KaynY","job":"Bishop","level":179,"guild":"Content"},"playplay":{"name":"playplay","job":"Night Lord","level":179,"guild":"Baobaobus"},"abys":{"name":"Abys","job":"Shadower","level":191,"guild":"Lemon"},"firepoker":{"name":"Firepoker","job":"Dark Knight","level":186,"guild":"Heaven"},"oywyo":{"name":"oYwYo","job":"Shadower","level":179,"guild":"Alchemy"},"nosee":{"name":"NoSee","job":"Shadower","level":183,"guild":"Maple"},"honeyss":{"name":"HoneySS","job":"Hero","level":200,"guild":"Heaven"},"febuxostat":{"name":"Febuxostat","job":"Shadower","level":189,"guild":"Beyond"},"coloooooon":{"name":"ColooooooN","job":"Paladin","level":193,"guild":"Penzi"},"sukio":{"name":"Sukio","job":"Shadower","level":191,"guild":"Baobaobus"},"sasha2":{"name":"Sasha2","job":"Marksman","level":176,"guild":"Scarlet"},"ash5717":{"name":"Ash5717","job":"Bishop","level":176,"guild":""},"cialloqwq":{"name":"CialloQwQ","job":"Paladin","level":182,"guild":"StarLight"},"luckmy":{"name":"Luckmy","job":"Bishop","level":198,"guild":"Maple"},"mmbang":{"name":"MMbang","job":"Bishop","level":176,"guild":"badAppo"},"linzbatman":{"name":"linzbatman","job":"Dark Knight","level":185,"guild":"xKingdomx"},"gimbalance":{"name":"gimbalance","job":"Shadower","level":177,"guild":"MapIe"},"xyux":{"name":"XYUX","job":"Hero","level":195,"guild":"Penzi"}};
+
+    /**
+     * 本机页面走 server.py。GitHub 页面没有这个转发。
+     * @returns {boolean}
+     */
+    function usesLocalApi() {
+      const host = location.hostname;
+      return location.protocol === "file:" || host === "127.0.0.1" || host === "localhost";
+    }
+
+    /**
      * @param {string} path 以 /api/ 开头的路径
      * @returns {string}
      */
     function apiUrl(path) {
       return API_ORIGIN + path;
+    }
+
+    /**
+     * 头像地址。在线页直接用 L 服图片，图片不受跨站读取限制。
+     * @param {string} name
+     * @returns {string}
+     */
+    function avatarUrl(name) {
+      if (usesLocalApi()) {
+        return apiUrl("/api/avatar?name=" + encodeURIComponent(name) + (avatarStamp ? "&t=" + avatarStamp : ""));
+      }
+      return "https://legends.ml/avatar/" + encodeURIComponent(name) + ".png";
     }
 
     const board = document.getElementById("board");
@@ -2159,6 +2187,11 @@
      * @returns {Promise<{name: string, job: string, level: number|string, guild: string} | null>}
      */
     async function fetchCharacter(name) {
+      if (!usesLocalApi()) {
+        const known = ONLINE_ROSTER[name.trim().toLowerCase()];
+        if (known) return known;
+        throw new Error("online");
+      }
       const response = await fetch(apiUrl("/api/character?name=" + encodeURIComponent(name)));
       if (response.status === 404) return null;
       if (!response.ok) throw new Error("lookup failed");
@@ -2219,7 +2252,7 @@
       } catch (err) {
         if (lookupToken[member.id] !== token) return;
         member.lookup = "error";
-        member.message = "查询失败，请再点一次勾";
+        member.message = err && err.message === "online" ? "在线页只能认出这份名单里的角色" : "查询失败，请再点一次勾";
       }
       saveGroups();
       render();
@@ -3983,7 +4016,7 @@
         look.classList.add("is-found");
         const image = document.createElement("img");
         image.alt = member.confirmedName;
-        image.src = apiUrl("/api/avatar?name=" + encodeURIComponent(member.confirmedName) + (avatarStamp ? "&t=" + avatarStamp : ""));
+        image.src = avatarUrl(member.confirmedName);
         look.append(image);
       } else if (!member.name.trim() && member.job) {
         const role = document.createElement("span");
