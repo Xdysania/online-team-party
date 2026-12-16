@@ -1478,7 +1478,7 @@
      * 这份是当前名单的查询结果，在线时用它，避免 GitHub 的 404 被当成「没有这个角色」。
      * @type {Record<string, {name: string, job: string, level: number|string, guild: string}>}
      */
-    const ONLINE_ROSTER = {"hextohb":{"name":"HextoHB","job":"Dark Knight","level":183,"guild":"Maple"},"coldsan":{"name":"Coldsan","job":"Dark Knight","level":192,"guild":"Chaotic"},"sylvanor":{"name":"Sylvanor","job":"Shadower","level":194,"guild":"Maple"},"oceanlady":{"name":"OceanLady","job":"Corsair","level":182,"guild":"Tomato"},"ezgun":{"name":"ezGun","job":"Buccaneer","level":184,"guild":"MapleX"},"kirikoo":{"name":"Kirikoo","job":"Night Lord","level":178,"guild":"Heaven"},"coolcc":{"name":"CoolCC","job":"Shadower","level":200,"guild":"MapIe"},"zhang001":{"name":"zhang001","job":"Bishop","level":183,"guild":"Heaven"},"route318":{"name":"route318","job":"Shadower","level":194,"guild":"Adobis"},"xdoom":{"name":"xDoom","job":"Archmage (Fire/Poison)","level":200,"guild":""},"grisp":{"name":"GrisP","job":"Paladin","level":177,"guild":"WeenieHutJrs"},"meguru":{"name":"Meguru","job":"Bishop","level":187,"guild":"Latte"},"kayny":{"name":"KaynY","job":"Bishop","level":179,"guild":"Content"},"playplay":{"name":"playplay","job":"Night Lord","level":179,"guild":"Baobaobus"},"abys":{"name":"Abys","job":"Shadower","level":191,"guild":"Lemon"},"firepoker":{"name":"Firepoker","job":"Dark Knight","level":186,"guild":"Heaven"},"oywyo":{"name":"oYwYo","job":"Shadower","level":179,"guild":"Alchemy"},"nosee":{"name":"NoSee","job":"Shadower","level":183,"guild":"Maple"},"honeyss":{"name":"HoneySS","job":"Hero","level":200,"guild":"Heaven"},"febuxostat":{"name":"Febuxostat","job":"Shadower","level":189,"guild":"Beyond"},"coloooooon":{"name":"ColooooooN","job":"Paladin","level":193,"guild":"Penzi"},"sukio":{"name":"Sukio","job":"Shadower","level":191,"guild":"Baobaobus"},"sasha2":{"name":"Sasha2","job":"Marksman","level":176,"guild":"Scarlet"},"ash5717":{"name":"Ash5717","job":"Bishop","level":176,"guild":""},"cialloqwq":{"name":"CialloQwQ","job":"Paladin","level":182,"guild":"StarLight"},"luckmy":{"name":"Luckmy","job":"Bishop","level":198,"guild":"Maple"},"mmbang":{"name":"MMbang","job":"Bishop","level":176,"guild":"badAppo"},"linzbatman":{"name":"linzbatman","job":"Dark Knight","level":185,"guild":"xKingdomx"},"gimbalance":{"name":"gimbalance","job":"Shadower","level":177,"guild":"MapIe"},"xyux":{"name":"XYUX","job":"Hero","level":195,"guild":"Penzi"}};
+    const ONLINE_ROSTER = {"hextohb":{"name":"HextoHB","job":"Dark Knight","level":183,"guild":"Maple"},"coldsan":{"name":"Coldsan","job":"Dark Knight","level":192,"guild":"Chaotic"},"sylvanor":{"name":"Sylvanor","job":"Shadower","level":194,"guild":"Maple"},"oceanlady":{"name":"OceanLady","job":"Corsair","level":182,"guild":"Tomato"},"ezgun":{"name":"ezGun","job":"Buccaneer","level":184,"guild":"MapleX"},"kirikoo":{"name":"Kirikoo","job":"Night Lord","level":178,"guild":"Heaven"},"coolcc":{"name":"CoolCC","job":"Shadower","level":200,"guild":"MapIe"},"zhang001":{"name":"zhang001","job":"Bishop","level":183,"guild":"Heaven"},"route318":{"name":"route318","job":"Shadower","level":194,"guild":"Adobis"},"xdoom":{"name":"xDoom","job":"Archmage (Fire/Poison)","level":200,"guild":""},"grisp":{"name":"GrisP","job":"Paladin","level":177,"guild":"WeenieHutJrs"},"meguru":{"name":"Meguru","job":"Bishop","level":187,"guild":"Latte"},"kayny":{"name":"KaynY","job":"Bishop","level":179,"guild":"Content"},"playplay":{"name":"playplay","job":"Night Lord","level":179,"guild":"Baobaobus"},"abys":{"name":"Abys","job":"Shadower","level":191,"guild":"Lemon"},"firepoker":{"name":"Firepoker","job":"Dark Knight","level":186,"guild":"Heaven"},"oywyo":{"name":"oYwYo","job":"Shadower","level":179,"guild":"Alchemy"},"nosee":{"name":"NoSee","job":"Shadower","level":183,"guild":"Maple"},"honeyss":{"name":"HoneySS","job":"Hero","level":200,"guild":"Heaven"},"febuxostat":{"name":"Febuxostat","job":"Shadower","level":189,"guild":"Beyond"},"coloooooon":{"name":"ColooooooN","job":"Paladin","level":193,"guild":"Penzi"},"sukio":{"name":"Sukio","job":"Shadower","level":191,"guild":"Baobaobus"},"sasha2":{"name":"Sasha2","job":"Marksman","level":176,"guild":"Scarlet"},"ash5717":{"name":"Ash5717","job":"Bishop","level":176,"guild":""},"scar79":{"name":"SCAR79","job":"Buccaneer","level":180,"guild":"Tomato"},"cialloqwq":{"name":"CialloQwQ","job":"Paladin","level":182,"guild":"StarLight"},"luckmy":{"name":"Luckmy","job":"Bishop","level":198,"guild":"Maple"},"mmbang":{"name":"MMbang","job":"Bishop","level":176,"guild":"badAppo"},"linzbatman":{"name":"linzbatman","job":"Dark Knight","level":185,"guild":"xKingdomx"},"gimbalance":{"name":"gimbalance","job":"Shadower","level":177,"guild":"MapIe"},"xyux":{"name":"XYUX","job":"Hero","level":195,"guild":"Penzi"}};
 
     /**
      * 本机页面走 server.py。GitHub 页面没有这个转发。
@@ -1637,28 +1637,50 @@
       }
     }
 
-    /** 2026-12-15 问卷名单，已去掉重复的 route318。按问卷从上到下。 */
+    /**
+     * 和本机当前分组一致。每组 6 人，从 A 到 E。
+     * D 组第三位是 SCAR79，不再是 Ash5717。
+     */
     const ROSTER_NAMES = [
-      "HextoHB", "Coldsan", "Sylvanor", "OceanLady", "ezGun", "Kirikoo",
-      "CoolCC", "zhang001", "route318", "xDoom", "GrisP", "Meguru",
-      "KaynY", "playplay", "Abys", "Firepoker", "oYwYo", "NoSee",
-      "HoneySS", "Febuxostat", "ColooooooN", "Sukio", "Sasha2", "Ash5717",
-      "CialloQwQ", "Luckmy", "MMbang", "linzbatman", "gimbalance", "XYUX"
+      "Meguru", "Firepoker", "Kirikoo", "playplay", "Sasha2", "Sukio",
+      "zhang001", "Coldsan", "ezGun", "ColooooooN", "CialloQwQ", "HoneySS",
+      "KaynY", "linzbatman", "OceanLady", "Abys", "NoSee", "Febuxostat",
+      "MMbang", "HextoHB", "SCAR79", "oYwYo", "gimbalance", "XYUX",
+      "Luckmy", "GrisP", "Sylvanor", "CoolCC", "xDoom", "route318"
     ];
+
+    /** 每组队长，顺序对应 A 到 E。 */
+    const ROSTER_CAPTAINS = ["Firepoker", "Coldsan", "linzbatman", "HextoHB", "GrisP"];
 
     /**
      * 把这份名单写入 5 组。同一份名单只导入一次，避免之后刷新把自动分组结果清掉。
+     * 只在 GitHub 页面上升级名单，本机已经排好的分组和计时不动。
      * @returns {boolean}
      */
     function importRosterOnce() {
-      const mark = "roster-2026-12-15";
+      const onGithub = location.hostname.endsWith("github.io");
+      const mark = onGithub ? "roster-2026-12-16-local" : "roster-2026-12-15";
       if (localStorage.getItem("online-team-import") === mark) return false;
       groups = createDefaultGroups();
       const seats = groups.flatMap((group) => group.members);
       ROSTER_NAMES.forEach((name, index) => {
         if (!seats[index]) return;
-        seats[index].name = name;
+        const member = seats[index];
+        const known = ONLINE_ROSTER[name.toLowerCase()];
+        member.name = known ? known.name : name;
+        if (!known) return;
+        member.confirmedName = known.name;
+        member.job = known.job;
+        member.level = known.level;
+        member.guild = known.guild || "";
+        member.lookup = "found";
       });
+      if (onGithub) {
+        groups.forEach((group, groupIndex) => {
+          const captain = group.members.find((member) => member.name === ROSTER_CAPTAINS[groupIndex]);
+          group.captainId = captain ? captain.id : "";
+        });
+      }
       localStorage.setItem("online-team-import", mark);
       saveGroups();
       window.clearTimeout(saveGroups._timer);
