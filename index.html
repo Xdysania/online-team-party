@@ -340,9 +340,15 @@
     }
 
     .member:hover .member-invite,
-    .member-invite:focus-visible {
+    .member-invite:focus-visible,
+    .page.is-view .member-invite {
       opacity: 1;
       pointer-events: auto;
+    }
+
+    .page.is-view .captain-pick {
+      cursor: default;
+      pointer-events: none;
     }
 
     .member-invite:hover,
@@ -1150,16 +1156,12 @@
       </linearGradient>
     </defs>
   </svg>
-  <div class="page">
+  <div class="page is-view">
     <section class="page-panel" id="panel-team" data-panel="team">
       <div class="panel-head">
-        <p class="panel-note">输入角色名后，框右侧会出现勾。点勾或回车会向 L 服查询。名字留空时，用职业下拉标明这个空位需要什么角色。队名旁的「设队长」指定本队一位队长。队长名字和旁边的皇冠是同一套金色，队长卡片整圈描金边。每个人右下角的「邀请」只复制这一个人的 /partyinvite。</p>
+        <p class="panel-note">分组和队长在本地改好后上传。这里只能复制每个人的邀请。</p>
         <div class="actions">
           <span class="status" id="status" aria-live="polite"></span>
-          <button type="button" id="refresh-roster" title="重新向 L 服查询已填写的角色">刷新人员</button>
-          <button type="button" id="auto-group">自动分组</button>
-          <button type="button" id="shuffle">随机分组</button>
-          <button type="button" id="reset">恢复初始</button>
         </div>
       </div>
       <main class="board" id="board"></main>
@@ -1167,6 +1169,9 @@
   </div>
 
   <script>
+    /** 单独发布的组队页只展示。分组在本地改，这里只能邀请。 */
+    const VIEW_ONLY = true;
+
     /** 当前分组。职业来自 L 服查询结果，和旧的手填文本分开存。 */
     const STORAGE_KEY = "online-team-board-v2";
     /** 上一版只有姓名和手填职业，打开时把姓名迁过来。 */
@@ -1650,7 +1655,7 @@
     ];
 
     /** 每组队长，顺序对应 A 到 E。 */
-    const ROSTER_CAPTAINS = ["Firepoker", "Coldsan", "linzbatman", "HextoHB", "GrisP"];
+    const ROSTER_CAPTAINS = ["Sukio", "HoneySS", "Abys", "XYUX", "CoolCC"];
 
     /**
      * 把这份名单写入 5 组。同一份名单只导入一次，避免之后刷新把自动分组结果清掉。
@@ -1659,7 +1664,7 @@
      */
     function importRosterOnce() {
       const onGithub = location.hostname.endsWith("github.io");
-      const mark = onGithub ? "roster-2026-12-16-local" : "roster-2026-12-15";
+      const mark = onGithub ? "roster-2026-12-16-captains" : "roster-2026-12-15";
       if (localStorage.getItem("online-team-import") === mark) return false;
       groups = createDefaultGroups();
       const seats = groups.flatMap((group) => group.members);
@@ -1802,12 +1807,17 @@
      */
     function renderCaptainPick(group, groupIndex) {
       const captain = group.members.find((member) => member.id === group.captainId) || null;
-      const pick = document.createElement("button");
-      pick.type = "button";
+      const pick = document.createElement(VIEW_ONLY ? "span" : "button");
+      if (!VIEW_ONLY) pick.type = "button";
       pick.className = "captain-pick" + (captain ? " is-on" : "");
-      pick.title = captain ? "更换或取消队长" : "指定本队队长";
-      pick.setAttribute("aria-label", pick.title);
-      pick.setAttribute("aria-haspopup", "menu");
+      if (VIEW_ONLY && !captain) return pick;
+      if (!VIEW_ONLY) {
+        pick.title = captain ? "更换或取消队长" : "指定本队队长";
+        pick.setAttribute("aria-label", pick.title);
+      } else if (captain) {
+        pick.setAttribute("aria-label", "队长");
+      }
+      if (!VIEW_ONLY) pick.setAttribute("aria-haspopup", "menu");
       if (captain) {
         const mark = document.createElement("span");
         mark.className = "captain-mark";
@@ -1819,13 +1829,15 @@
       } else {
         pick.textContent = "设队长";
       }
-      pick.addEventListener("click", () => {
-        if (captainMenu && captainMenu.dataset.group === String(groupIndex)) {
-          closeCaptainMenu();
-          return;
-        }
-        openCaptainMenu(groupIndex, pick);
-      });
+      if (!VIEW_ONLY) {
+        pick.addEventListener("click", () => {
+          if (captainMenu && captainMenu.dataset.group === String(groupIndex)) {
+            closeCaptainMenu();
+            return;
+          }
+          openCaptainMenu(groupIndex, pick);
+        });
+      }
       return pick;
     }
 
@@ -4006,23 +4018,25 @@
       row.dataset.memberId = member.id;
 
       const grip = document.createElement("button");
-      grip.type = "button";
-      grip.className = "grip";
-      grip.draggable = true;
-      grip.textContent = "⠿";
-      grip.title = "拖动换位置";
-      grip.setAttribute("aria-label", "拖动 " + (member.confirmedName || member.name || "未命名") + " 换位置");
-      grip.addEventListener("dragstart", (event) => {
-        dragMemberId = member.id;
-        row.classList.add("is-dragging");
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", member.id);
-      });
-      grip.addEventListener("dragend", () => {
-        dragMemberId = "";
-        row.classList.remove("is-dragging");
-        board.querySelectorAll(".is-over").forEach((el) => el.classList.remove("is-over"));
-      });
+      if (!VIEW_ONLY) {
+        grip.type = "button";
+        grip.className = "grip";
+        grip.draggable = true;
+        grip.textContent = "⠿";
+        grip.title = "拖动换位置";
+        grip.setAttribute("aria-label", "拖动 " + (member.confirmedName || member.name || "未命名") + " 换位置");
+        grip.addEventListener("dragstart", (event) => {
+          dragMemberId = member.id;
+          row.classList.add("is-dragging");
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", member.id);
+        });
+        grip.addEventListener("dragend", () => {
+          dragMemberId = "";
+          row.classList.remove("is-dragging");
+          board.querySelectorAll(".is-over").forEach((el) => el.classList.remove("is-over"));
+        });
+      }
 
       const knownJob = member.job && (member.lookup === "found" || !member.name.trim()) ? member.job : "";
       if (knownJob) {
@@ -4061,13 +4075,17 @@
       const seat = document.createElement("span");
       seat.className = "seat-code";
       seat.textContent = code;
-      const nameField = document.createElement("input");
+      const nameField = document.createElement(VIEW_ONLY ? "span" : "input");
       nameField.className = "field";
-      nameField.value = member.name;
+      if (VIEW_ONLY) {
+        nameField.textContent = member.name;
+      } else {
+        nameField.value = member.name;
+      }
       nameField.placeholder = "请输入角色名";
       nameField.setAttribute("aria-label", code + " 角色名");
       nameField.dataset.focus = member.id + "-name";
-      nameField.addEventListener("input", () => {
+      if (!VIEW_ONLY) nameField.addEventListener("input", () => {
         const wasEmpty = !member.name.trim();
         member.name = nameField.value;
         const nowEmpty = !member.name.trim();
@@ -4092,7 +4110,7 @@
           note.textContent = member.message || "";
         }
       });
-      nameField.addEventListener("keydown", (event) => {
+      if (!VIEW_ONLY) nameField.addEventListener("keydown", (event) => {
         if (event.key !== "Enter" || !shouldShowCheck(member)) return;
         event.preventDefault();
         confirmMember(member);
@@ -4114,7 +4132,7 @@
         });
         row.append(invite);
       }
-      if (shouldShowCheck(member)) {
+      if (!VIEW_ONLY && shouldShowCheck(member)) {
         nameField.classList.add("has-check");
         const check = document.createElement("button");
         check.type = "button";
@@ -4141,7 +4159,7 @@
         chip.style.color = style.color;
         chip.style.background = style.bg;
         meta.append(chip);
-      } else if (!member.name.trim()) {
+      } else if (!VIEW_ONLY && !member.name.trim()) {
         const jobSelect = document.createElement("select");
         jobSelect.className = "job-select";
         jobSelect.setAttribute("aria-label", code + " 需要的职业");
@@ -4184,17 +4202,19 @@
         note.textContent = member.message || "";
       }
 
-      row.addEventListener("dragover", (event) => {
-        if (!dragMemberId || dragMemberId === member.id) return;
-        event.preventDefault();
-        row.classList.add("is-over");
-      });
-      row.addEventListener("dragleave", () => row.classList.remove("is-over"));
-      row.addEventListener("drop", (event) => {
-        event.preventDefault();
-        const sourceId = event.dataTransfer.getData("text/plain") || dragMemberId;
-        swapMembers(sourceId, member.id);
-      });
+      if (!VIEW_ONLY) {
+        row.addEventListener("dragover", (event) => {
+          if (!dragMemberId || dragMemberId === member.id) return;
+          event.preventDefault();
+          row.classList.add("is-over");
+        });
+        row.addEventListener("dragleave", () => row.classList.remove("is-over"));
+        row.addEventListener("drop", (event) => {
+          event.preventDefault();
+          const sourceId = event.dataTransfer.getData("text/plain") || dragMemberId;
+          swapMembers(sourceId, member.id);
+        });
+      }
 
       const body = document.createElement("div");
       body.className = "member-body";
@@ -4202,7 +4222,8 @@
       if (meta) body.append(meta);
       if (jobLine.childElementCount) body.append(jobLine);
       body.append(note);
-      row.append(grip, look, body);
+      row.append(look, body);
+      if (!VIEW_ONLY) row.append(grip);
       return row;
     }
 
@@ -4260,12 +4281,16 @@
       if (event.key === "Escape") closeCaptainMenu();
     });
 
-    document.getElementById("refresh-roster").addEventListener("click", () => {
+    const refreshRoster = document.getElementById("refresh-roster");
+    if (refreshRoster) refreshRoster.addEventListener("click", () => {
       refreshAllMembers();
     });
-    document.getElementById("auto-group").addEventListener("click", autoGroup);
-    document.getElementById("shuffle").addEventListener("click", shuffleGroups);
-    document.getElementById("reset").addEventListener("click", () => {
+    const autoGroupButton = document.getElementById("auto-group");
+    if (autoGroupButton) autoGroupButton.addEventListener("click", autoGroup);
+    const shuffleButton = document.getElementById("shuffle");
+    if (shuffleButton) shuffleButton.addEventListener("click", shuffleGroups);
+    const resetButton = document.getElementById("reset");
+    if (resetButton) resetButton.addEventListener("click", () => {
       if (!window.confirm("恢复成空白的 5 组？当前角色名和查询结果会被清掉。")) return;
       groups = createDefaultGroups();
       timers = {};
