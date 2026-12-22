@@ -93,7 +93,9 @@
     }
 
     .sync-line {
-      margin: 0 0 12px;
+      flex: 1;
+      min-width: 0;
+      margin: 0;
       color: var(--muted);
       font-size: 12px;
       line-height: 1.4;
@@ -193,7 +195,95 @@
       box-shadow: var(--inset);
     }
 
-    .member.is-dragging { opacity: 0.45; }
+    .page.is-look-hidden .look {
+      display: none;
+    }
+
+    .page.is-look-hidden .member {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 8px 12px;
+    }
+
+    .page.is-look-hidden .member:has(.look.is-markable) {
+      cursor: pointer;
+    }
+
+    .page.is-look-hidden .member .field {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .page.is-look-hidden .member.is-dead .name-line::after {
+      content: "死亡";
+      flex: 0 0 auto;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #f7a8b0, #d64552 58%, #b42330);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 22px;
+    }
+
+    .page-tools {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .look-toggle {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 8px;
+      height: 32px;
+      padding: 0 10px 0 8px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .look-toggle.is-on {
+      border-color: var(--gold-2);
+      background: color-mix(in srgb, var(--gold) 18%, var(--card));
+      color: var(--gold);
+    }
+
+    .look-toggle-track {
+      position: relative;
+      width: 32px;
+      height: 18px;
+      border-radius: 999px;
+      background: #d7dde6;
+      box-shadow: inset 0 1px 2px rgb(28 43 51 / 18%);
+    }
+
+    .look-toggle-knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fff, #eef2f6);
+      box-shadow: 0 1px 2px rgb(28 43 51 / 28%);
+    }
+
+    .look-toggle.is-on .look-toggle-track {
+      background: linear-gradient(180deg, #8fd0de, var(--brand));
+    }
+
+    .look-toggle.is-on .look-toggle-knob {
+      transform: translateX(14px);
+    }
 
     .member.is-over {
       border-color: var(--brand);
@@ -1270,7 +1360,13 @@
     </defs>
   </svg>
   <div class="page is-view">
-    <p class="sync-line" id="sync-status">正在连接同步…</p>
+    <div class="page-tools">
+      <p class="sync-line" id="sync-status">正在连接同步…</p>
+      <button type="button" class="look-toggle is-on" id="look-toggle" aria-pressed="true" title="隐藏任务形象">
+        <span class="look-toggle-track" aria-hidden="true"><span class="look-toggle-knob"></span></span>
+        任务形象
+      </button>
+    </div>
     <section class="page-panel" id="panel-team" data-panel="team">
       <div class="panel-head">
         <div class="actions">
@@ -2468,6 +2564,7 @@
         }
       }
       syncTimers();
+      applyLookVisibility(looksVisible());
     }
 
     /**
@@ -3825,7 +3922,7 @@
         const on = Boolean(snap.val());
         if (on) {
           sawConnected = true;
-          setSyncStatus("点头像标记死亡，打开这个网页的人会一起看到", false);
+          setSyncStatus(looksVisible() ? "点头像标记死亡，打开这个网页的人会一起看到" : "点角色卡片标记死亡，打开这个网页的人会一起看到", false);
           return;
         }
         if (sawConnected) setSyncStatus("同步未连接", true);
@@ -4395,6 +4492,20 @@
           event.preventDefault();
           markDead();
         });
+        row.addEventListener("click", (event) => {
+          const page = row.closest(".page");
+          if (!page || !page.classList.contains("is-look-hidden")) return;
+          const target = event.target;
+          if (target instanceof Element && target.closest(".member-invite")) return;
+          markDead();
+        });
+        row.addEventListener("keydown", (event) => {
+          const page = row.closest(".page");
+          if (!page || !page.classList.contains("is-look-hidden")) return;
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          markDead();
+        });
       }
 
       const code = seatCode(groupIndex, memberIndex);
@@ -4642,6 +4753,55 @@
           panel.hidden = panel.dataset.panel !== name;
         });
       });
+    });
+
+    const LOOK_KEY = "online-team-look-v1";
+
+    /**
+     * 任务形象默认开着。每个人只记在自己的浏览器里。
+     * @returns {boolean}
+     */
+    function looksVisible() {
+      return localStorage.getItem(LOOK_KEY) !== "0";
+    }
+
+    /**
+     * 收起或展开角色形象。收起后点整张卡片仍可标记死亡。
+     * @param {boolean} visible
+     */
+    function applyLookVisibility(visible) {
+      const page = document.querySelector(".page");
+      if (page) page.classList.toggle("is-look-hidden", !visible);
+      const button = document.getElementById("look-toggle");
+      if (button) {
+        button.classList.toggle("is-on", visible);
+        button.setAttribute("aria-pressed", visible ? "true" : "false");
+        button.title = visible ? "隐藏任务形象" : "显示任务形象";
+      }
+      document.querySelectorAll(".member").forEach((row) => {
+        const look = row.querySelector(".look.is-markable");
+        if (!look) return;
+        if (visible) {
+          row.removeAttribute("role");
+          row.removeAttribute("tabindex");
+          return;
+        }
+        row.setAttribute("role", "button");
+        row.tabIndex = 0;
+        const who = look.getAttribute("aria-label") || "这个角色";
+        row.setAttribute("aria-label", who);
+      });
+      const status = document.getElementById("sync-status");
+      if (status && !status.classList.contains("is-off") && status.textContent.indexOf("正在连接") !== 0) {
+        setSyncStatus(visible ? "点头像标记死亡，打开这个网页的人会一起看到" : "点角色卡片标记死亡，打开这个网页的人会一起看到", false);
+      }
+    }
+
+    const lookToggle = document.getElementById("look-toggle");
+    if (lookToggle) lookToggle.addEventListener("click", () => {
+      const next = !looksVisible();
+      localStorage.setItem(LOOK_KEY, next ? "1" : "0");
+      applyLookVisibility(next);
     });
 
     importRosterOnce();
