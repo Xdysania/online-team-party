@@ -92,6 +92,17 @@
       font-size: 12px;
     }
 
+    .sync-line {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .sync-line.is-off {
+      color: var(--danger);
+    }
+
     .board {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -200,6 +211,7 @@
     .grip:active { cursor: grabbing; }
 
     .look {
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -210,6 +222,37 @@
       border-radius: 16px;
       background: var(--well);
       overflow: hidden;
+    }
+
+    .look.is-markable {
+      cursor: pointer;
+    }
+
+    .look.is-markable:focus {
+      outline: none;
+    }
+
+    .look.is-markable:focus-visible {
+      box-shadow: var(--focus);
+    }
+
+    .member.is-dead .look {
+      filter: grayscale(1);
+    }
+
+    .member.is-dead .look::after {
+      content: "死亡";
+      position: absolute;
+      left: 50%;
+      bottom: 6px;
+      transform: translateX(-50%);
+      padding: 0 6px;
+      border-radius: 999px;
+      background: rgb(28 43 51 / 72%);
+      color: #fff;
+      font-size: 12px;
+      line-height: 18px;
+      pointer-events: none;
     }
 
     .member.is-found .look,
@@ -1169,6 +1212,7 @@
     </defs>
   </svg>
   <div class="page is-view">
+    <p class="sync-line" id="sync-status">正在连接同步…</p>
     <section class="page-panel" id="panel-team" data-panel="team">
       <div class="panel-head">
         <div class="actions">
@@ -1179,9 +1223,31 @@
     </section>
   </div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script>
-    /** 单独发布的组队页只展示。分组在本地改，这里只能邀请。 */
+    /** 单独发布的组队页只展示分组。点头像会把死亡同步给所有打开这个页面的人。 */
     const VIEW_ONLY = true;
+
+    /** 网页公开配置。数据库规则只放开 raid 这一支。 */
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAdfQEV9xkQz1M8uvxLGhPbTq4w8kWRkP4",
+      authDomain: "online-team-party.firebaseapp.com",
+      databaseURL: "https://online-team-party-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "online-team-party",
+      storageBucket: "online-team-party.firebasestorage.app",
+      messagingSenderId: "904698010862",
+      appId: "1:904698010862:web:1a524bd56533596989a7ff"
+    };
+
+    /** @type {import("firebase/compat/app").default.database.Reference | null} */
+    let deadRef = null;
+
+    /** 本机时钟相对 Firebase 服务器的毫秒差。 */
+    let serverTimeOffset = 0;
+
+    /** 正在套用远端死亡时不再回写，避免自己触发自己。 */
+    let applyingRemoteDead = false;
 
     /** 当前分组。职业来自 L 服查询结果，和旧的手填文本分开存。 */
     const STORAGE_KEY = "online-team-board-v2";
@@ -3582,13 +3648,151 @@
     }
 
     /**
+     * 死亡计时在共用库里的键。
+     * @param {string} memberId
+     * @returns {string}
+     */
+    function deathTimerKey(memberId) {
+      return memberId + ":dead";
+    }
+
+    /**
+     * 对齐服务器时间，避免各人倒计时差一截。
+     * @returns {number}
+     */
+    function nowSynced() {
+      return Date.now() + serverTimeOffset;
+    }
+
+    /**
+     * 把一个人的死亡写到共用库。取消时删掉这条。
+     * @param {string} memberId
+     * @param {boolean} dead
+     * @param {number} [at]
+     */
+    function publishDeath(memberId, dead, at) {
+      if (!deadRef || applyingRemoteDead) return;
+      const child = deadRef.child(memberId);
+      if (dead) child.set({ dead: true, at: at });
+      else child.remove();
+    }
+
+    /**
+     * 头像黑白跟死亡记录走。
+     */
+    function paintMemberDeath() {
+      document.querySelectorAll(".member").forEach((row) => {
+        const id = row.dataset.memberId || "";
+        const dead = isMarkedDead(id);
+        row.classList.toggle("is-dead", dead);
+        const look = row.querySelector(".look");
+        if (look && look.getAttribute("role") === "button") {
+          look.setAttribute("aria-pressed", dead ? "true" : "false");
+        }
+      });
+    }
+
+    /**
+     * 共用库是死亡状态的准。打开页面时用它覆盖这台电脑上的旧记录。
+     * @param {Record<string, { dead?: boolean, at?: number }> | null} remote
+     */
+    function applyRemoteDead(remote) {
+      const marks = remote && typeof remote === "object" ? remote : {};
+      /** @type {string[]} */
+      const ids = [];
+      groups.forEach((group) => {
+        group.members.forEach((member) => ids.push(member.id));
+      });
+      applyingRemoteDead = true;
+      let changed = false;
+      ids.forEach((id) => {
+        const key = deathTimerKey(id);
+        const mark = marks[id];
+        const dead = Boolean(mark && mark.dead !== false);
+        if (!dead) {
+          if (timers[key]) {
+            delete timers[key];
+            changed = true;
+          }
+          return;
+        }
+        const at = typeof mark.at === "number" ? mark.at : nowSynced();
+        const current = timers[key];
+        if (!current || current.startedAt !== at || current.durationMs !== DEATH_MS || current.mode !== "down") {
+          timers[key] = { startedAt: at, durationMs: DEATH_MS, holdMs: 0, mode: "down" };
+          changed = true;
+        }
+      });
+      if (changed) saveTimers();
+      applyingRemoteDead = false;
+      paintMemberDeath();
+      tickTimerLabels();
+    }
+
+    /**
+     * @param {string} text
+     * @param {boolean} [off]
+     */
+    function setSyncStatus(text, off) {
+      const el = document.getElementById("sync-status");
+      if (!el) return;
+      el.textContent = text;
+      el.classList.toggle("is-off", Boolean(off));
+    }
+
+    /**
+     * 订阅共用死亡名单。没加载到 Firebase 时，点头像只改变这台电脑。
+     */
+    function startDeathSync() {
+      const firebaseApi = window.firebase;
+      if (!firebaseApi || !firebaseApi.database) {
+        setSyncStatus("同步脚本没加载，点头像只在这台电脑上变黑白", true);
+        return;
+      }
+      firebaseApi.initializeApp(FIREBASE_CONFIG);
+      const db = firebaseApi.database();
+      deadRef = db.ref("raid/dead");
+      let sawConnected = false;
+      db.ref(".info/serverTimeOffset").on("value", (snap) => {
+        serverTimeOffset = snap.val() || 0;
+      });
+      db.ref(".info/connected").on("value", (snap) => {
+        const on = Boolean(snap.val());
+        if (on) {
+          sawConnected = true;
+          setSyncStatus("点头像标记死亡，打开这个网页的人会一起看到", false);
+          return;
+        }
+        if (sawConnected) setSyncStatus("同步未连接", true);
+      });
+      window.setTimeout(() => {
+        if (!sawConnected) setSyncStatus("同步未连接", true);
+      }, 8000);
+      deadRef.on("value", (snap) => {
+        applyRemoteDead(snap.val());
+      }, () => {
+        setSyncStatus("同步被拒绝。到 Firebase 规则里确认 raid 可以读写，然后发布", true);
+      });
+    }
+
+    /**
      * 死亡开始 10 分钟倒计时。已经在计时就取消。
      * @param {string} key
      */
     function toggleDeath(key) {
-      if (timers[key]) delete timers[key];
-      else timers[key] = { startedAt: Date.now(), durationMs: DEATH_MS, holdMs: 0, mode: "down" };
-      saveTimers();
+      const memberId = isDeathKey(key) ? key.slice(0, -5) : key;
+      const fullKey = deathTimerKey(memberId);
+      if (timers[fullKey]) {
+        delete timers[fullKey];
+        saveTimers();
+        publishDeath(memberId, false);
+      } else {
+        const at = nowSynced();
+        timers[fullKey] = { startedAt: at, durationMs: DEATH_MS, holdMs: 0, mode: "down" };
+        saveTimers();
+        publishDeath(memberId, true, at);
+      }
+      paintMemberDeath();
       tickTimerLabels();
     }
 
@@ -4083,10 +4287,12 @@
 
       const look = document.createElement("div");
       look.className = "look";
+      if (isMarkedDead(member.id)) row.classList.add("is-dead");
       if (member.lookup === "found" && member.confirmedName) {
         look.classList.add("is-found");
         const image = document.createElement("img");
         image.alt = member.confirmedName;
+        image.draggable = false;
         image.src = avatarUrl(member.confirmedName);
         look.append(image);
       } else if (!member.name.trim() && member.job) {
@@ -4102,6 +4308,28 @@
         empty.className = "look-empty";
         empty.textContent = member.lookup === "loading" ? "查询中" : "未确定";
         look.append(empty);
+      }
+      if (isRealName(member.name) || member.confirmedName) {
+        const who = member.confirmedName || member.name.trim();
+        look.classList.add("is-markable");
+        look.tabIndex = 0;
+        look.setAttribute("role", "button");
+        look.title = "点一下把 " + who + " 标成死亡，再点一次取消";
+        look.setAttribute("aria-pressed", isMarkedDead(member.id) ? "true" : "false");
+        look.setAttribute("aria-label", who + (isMarkedDead(member.id) ? " 已死亡，点一下取消" : "，点一下标记死亡"));
+        /**
+         * 点头像切换死亡，并写到共用库。
+         */
+        const markDead = () => toggleDeath(member.id + ":dead");
+        look.addEventListener("click", (event) => {
+          event.preventDefault();
+          markDead();
+        });
+        look.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          markDead();
+        });
       }
 
       const code = seatCode(groupIndex, memberIndex);
@@ -4354,6 +4582,7 @@
     importRosterOnce();
     render();
     refreshKnownNames();
+    startDeathSync();
     window.setInterval(tickTimerLabels, 250);
   </script>
 </body>
