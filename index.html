@@ -157,7 +157,10 @@
     }
 
     .group.has-dead .count {
-      color: var(--danger);
+      background: linear-gradient(180deg, #e07a86, #a3202c);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
       font-weight: 700;
     }
 
@@ -244,7 +247,11 @@
     .member.is-dead .look,
     .member.is-dead.is-found .look,
     .member.is-dead.has-role .look {
-      background: #c5c9ce;
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--danger) 8%, #fff),
+        color-mix(in srgb, var(--danger) 20%, #fff)
+      );
     }
 
     .member.is-dead .look img,
@@ -252,41 +259,41 @@
       filter: grayscale(1);
     }
 
-    .member.is-dead .look::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: rgb(28 43 51 / 48%);
-    }
-
     .member.is-dead .look::after {
       content: "死亡";
       position: absolute;
       left: 50%;
-      top: 50%;
+      bottom: 6px;
       width: max-content;
-      transform: translate(-50%, -50%);
-      padding: 2px 8px;
-      border-radius: 4px;
-      background: var(--danger);
+      transform: translateX(-50%);
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #f7a8b0, #d64552 58%, #b42330);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 2px 6px rgb(180 35 48 / 24%);
       color: #fff;
-      font-size: 15px;
+      font-size: 12px;
       font-weight: 700;
-      line-height: 24px;
+      line-height: 22px;
       white-space: nowrap;
       pointer-events: none;
     }
 
     .member.is-dead .field {
-      color: #5c6b73;
+      color: #9d2430;
       text-decoration: line-through;
-      text-decoration-color: var(--danger);
-      text-decoration-thickness: 2px;
+      text-decoration-color: #d48992;
+      text-decoration-thickness: 1px;
+    }
+
+    .member.is-dead .seat-code {
+      background: color-mix(in srgb, var(--danger) 14%, #fff);
+      color: #a3202c;
     }
 
     .member.is-dead .chip {
       filter: grayscale(1);
-      opacity: 0.72;
+      opacity: 0.8;
     }
 
     .member.is-found .look,
@@ -352,9 +359,11 @@
 
     .member.is-dead,
     .member.is-dead.is-captain {
-      border: 1px solid var(--danger);
-      background: #e8ebef;
-      box-shadow: inset 4px 0 0 var(--danger);
+      border: 2px solid transparent;
+      background:
+        linear-gradient(180deg, #fff 0%, #fdecee 100%) padding-box,
+        linear-gradient(145deg, #ffd0d6, #e07b88 46%, #c4313b) border-box;
+      box-shadow: 0 0 0 1px #e7a0a8, 0 8px 16px rgb(196 49 59 / 16%);
     }
 
     .captain-mark {
@@ -535,6 +544,14 @@
       font-size: 18px;
       font-weight: 700;
       line-height: 36px;
+    }
+
+    .member.is-dead.is-found .field {
+      background: none;
+      color: #9d2430;
+      text-decoration: line-through;
+      text-decoration-color: #d48992;
+      text-decoration-thickness: 1px;
     }
 
     .member.is-found .field.has-check { padding-right: 36px; }
