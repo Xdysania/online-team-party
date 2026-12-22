@@ -156,6 +156,11 @@
       white-space: nowrap;
     }
 
+    .group.has-dead .count {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
     .group-head .captain-pick:not(.is-on) {
       color: color-mix(in srgb, var(--accent, var(--brand)) 24%, #121212);
     }
@@ -236,23 +241,52 @@
       box-shadow: var(--focus);
     }
 
-    .member.is-dead .look {
+    .member.is-dead .look,
+    .member.is-dead.is-found .look,
+    .member.is-dead.has-role .look {
+      background: #c5c9ce;
+    }
+
+    .member.is-dead .look img,
+    .member.is-dead .look-role {
       filter: grayscale(1);
+    }
+
+    .member.is-dead .look::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgb(28 43 51 / 48%);
     }
 
     .member.is-dead .look::after {
       content: "死亡";
       position: absolute;
       left: 50%;
-      bottom: 6px;
-      transform: translateX(-50%);
-      padding: 0 6px;
-      border-radius: 999px;
-      background: rgb(28 43 51 / 72%);
+      top: 50%;
+      width: max-content;
+      transform: translate(-50%, -50%);
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--danger);
       color: #fff;
-      font-size: 12px;
-      line-height: 18px;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 24px;
+      white-space: nowrap;
       pointer-events: none;
+    }
+
+    .member.is-dead .field {
+      color: #5c6b73;
+      text-decoration: line-through;
+      text-decoration-color: var(--danger);
+      text-decoration-thickness: 2px;
+    }
+
+    .member.is-dead .chip {
+      filter: grayscale(1);
+      opacity: 0.72;
     }
 
     .member.is-found .look,
@@ -314,6 +348,13 @@
         linear-gradient(#fff, #fff) padding-box,
         linear-gradient(145deg, #ffe07a, #f5b400 46%, #d4890a) border-box;
       box-shadow: 0 0 0 1px #e09a12, 0 8px 16px rgb(212 137 10 / 22%);
+    }
+
+    .member.is-dead,
+    .member.is-dead.is-captain {
+      border: 1px solid var(--danger);
+      background: #e8ebef;
+      box-shadow: inset 4px 0 0 var(--danger);
     }
 
     .captain-mark {
@@ -3678,7 +3719,7 @@
     }
 
     /**
-     * 头像黑白跟死亡记录走。
+     * 头像、卡片和组标题上的死亡人数跟死亡记录走。
      */
     function paintMemberDeath() {
       document.querySelectorAll(".member").forEach((row) => {
@@ -3689,6 +3730,13 @@
         if (look && look.getAttribute("role") === "button") {
           look.setAttribute("aria-pressed", dead ? "true" : "false");
         }
+      });
+      document.querySelectorAll(".group").forEach((card) => {
+        const dead = card.querySelectorAll(".member.is-dead").length;
+        const total = card.querySelectorAll(".member").length;
+        card.classList.toggle("has-dead", dead > 0);
+        const count = card.querySelector(".count");
+        if (count) count.textContent = dead ? total + " 人 · " + dead + " 死亡" : total + " 人";
       });
     }
 
